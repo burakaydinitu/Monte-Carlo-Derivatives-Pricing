@@ -1,69 +1,60 @@
-clear; clc;
-close all;
+# Vectorized Monte Carlo Option Pricing & Black-Scholes Validation
 
-%% 1. Parameter Definitions
-S0 = 100;      % Initial asset price (Spot price)
-K = 105;       % Strike price
-T = 1;         % Time to maturity (Years)
-r = 0.05;      % Risk-free interest rate
-sigma = 0.25;  % Volatility
-steps = 252;   % Time steps (Number of trading days)
-dt = T/steps;  % Time step size (dt)
+A high-performance MATLAB implementation for pricing European Call options using Monte Carlo simulations under Geometric Brownian Motion (GBM), validated against the exact analytical Black-Scholes-Merton formula.
 
-% Test scenarios (Number of simulations for error analysis)
-N_trials = [1e3, 1e4, 1e5, 1e6]; 
+## Overview
 
-%% 2. Algorithm and Simulation (Vectorized Approach) 
-fprintf('--- Simulation Started ---\n');
+While analytical solutions like the Black-Scholes model exist for standard European options, numerical methods such as Monte Carlo simulation are essential for pricing path-dependent and exotic derivatives. This project builds a fast, scalable simulation engine from scratch in MATLAB, simulating **1,000,000 independent price paths** over 252 trading days and verifying convergence against the closed-form solution.
 
-% Run simulation for the highest N (For maximum precision)
-N = N_trials(end);
-tic; % Start performance timer 
+## Mathematical Framework
 
-% Random Walk (Geometric Brownian Motion)
-% Calculate all simulations simultaneously for each time step
-Z = randn(N, steps); 
-S = zeros(N, steps + 1);
-S(:,1) = S0;
+Asset prices are modeled using **Geometric Brownian Motion (GBM)** under the risk-neutral measure:
 
-for t = 1:steps
-    S(:,t+1) = S(:,t) .* exp((r - 0.5*sigma^2)*dt + sigma*sqrt(dt)*Z(:,t));
-end
+$$dS_t = r S_t dt + \sigma S_t dW_t$$
 
-toc_time = toc;
-fprintf('Execution Time: %.4f seconds\n', toc_time);
+Applying Itô's Lemma yields the exact discretized transition equation for a time step $dt$:
 
-%% 3. Option Pricing Models
-%European Call Option
-ST = S(:, end);
-payoff_call = max(ST - K, 0);
-price_call = exp(-r*T) * mean(payoff_call);
+$$S_{t+dt} = S_t \exp\left(\left(r - \frac{1}{2}\sigma^2\right)dt + \sigma\sqrt{dt}Z\right), \quad Z \sim \mathcal{N}(0,1)$$
 
-%% 4. Analytical Validation (Black-Scholes) 
-d1 = (log(S0/K) + (r + 0.5*sigma^2)*T) / (sigma*sqrt(T));
-d2 = d1 - sigma*sqrt(T);
-N_d1 = 0.5 * (1 + erf(d1 / sqrt(2)));
-N_d2 = 0.5 * (1 + erf(d2 / sqrt(2)));
-BS_Price = S0 * N_d1 - K * exp(-r*T) * N_d2;
+For a European Call option with strike price $K$ and maturity $T$, the risk-neutral price is the discounted expected payoff:
 
-%% 5. Visualization and Reporting
-figure('Color', 'w');
+$$C = e^{-rT} \, \mathbb{E}\left[\max(S_T - K, 0)\right]$$
 
-% Chart 1: Price Paths (First 100 scenarios)
-subplot(2,1,1);
-plot(S(1:100, :)', 'LineWidth', 0.5);
-hold on;
-plot(mean(S), 'k', 'LineWidth', 3); % Mean path
-title('Simulated Asset Price Paths (GBM)');
-xlabel('Time Steps'); ylabel('Price');
+## Why It Was Built This Way (Design & Optimization)
 
-% Chart 2: Distribution at Maturity
-subplot(2,1,2);
-histogram(ST, 100, 'FaceColor', [0.7 0.7 0.9]);
-xline(K, 'r', 'LineWidth', 2, 'Label', 'Strike Price');
-title('Price Distribution at Maturity');
-xlabel('Price'); ylabel('Frequency');
+* **Vectorized Computation Instead of Nested Loops:** Standard Monte Carlo implementations often use nested `for` loops (paths × time steps), which create severe overhead in MATLAB. Here, the loop iterates only over the 252 time steps while updating all **1,000,000 paths simultaneously** via element-wise matrix operations (`.*`).
+* **Memory Pre-allocation & Batch RNG:** The full $N \times (\text{steps} + 1)$ price matrix `S` is pre-allocated using `zeros`, and the entire standard normal matrix `Z` is generated in one batch via `randn`. This eliminates dynamic memory resizing overhead during execution.
+* **Zero Toolbox Dependencies:** To ensure the script runs on any base MATLAB installation without requiring the Statistics Toolbox, the Black-Scholes cumulative normal distribution $N(d)$ is computed directly using the built-in error function (`erf`):
+  $$N(d) = \frac{1}{2}\left[1 + \text{erf}\left(\frac{d}{\sqrt{2}}\right)\right]$$
 
-fprintf('\n--- Results ---\n');
-fprintf('European Call (MC): %.4f\n', price_call);
-fprintf('Black-Scholes:     %.4f\n', BS_Price);
+## Simulation Parameters & Results
+
+| Parameter | Symbol | Value |
+| :--- | :---: | :---: |
+| Initial Asset Price | $S_0$ | $100 |
+| Strike Price | $K$ | $105 |
+| Time to Maturity | $T$ | 1 year |
+| Risk-Free Interest Rate | $r$ | 5% |
+| Volatility | $\sigma$ | 25% |
+| Time Steps | `steps` | 252 (trading days) |
+| Simulated Paths | $N$ | 1,000,000 |
+
+### Validation Output
+
+| Pricing Method | Option Price |
+| :--- | :---: |
+| **Monte Carlo Simulation ($N = 10^6$)** | `9.9877` |
+| **Black-Scholes Analytical** | `10.0022` |
+| **Absolute Error** | `0.0145` |
+
+The script also generates two diagnostic plots:
+1. **Simulated Asset Price Paths (GBM):** Displays the first 100 sample paths alongside the overall mean trajectory.
+2. **Price Distribution at Maturity:** A histogram of terminal prices $S_T$ highlighting the log-normal distribution relative to the strike price $K$.
+
+## Repository Structure
+
+```text
+├── monte_carlo_pricing.m        # Main vectorized MATLAB simulation & validation script
+├── Burak_Aydin_Documentation.pdf # Detailed technical report
+├── Presentation.pdf             # Project overview slides
+└── README.md                    # Project documentation

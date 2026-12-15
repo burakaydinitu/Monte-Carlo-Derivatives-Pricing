@@ -54,7 +54,7 @@ The script also generates two diagnostic plots:
 ## Repository Structure
 
 ```text
-├── monte_carlo_pricing.m        # Main vectorized MATLAB simulation & validation script
-├── Burak_Aydin_Documentation.pdf # Detailed technical report
+├── project.m                    # Main vectorized MATLAB simulation & validation script
+├── Documentation.pdf            # Detailed technical report
 ├── Presentation.pdf             # Project overview slides
 └── README.md                    # Project documentation
